@@ -1,0 +1,10 @@
+import os
+
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+
+class Config:
+    SECRET_KEY = os.environ.get("SECRET_KEY", "your_secret_key_here")
+    DATABASE_URL = f"sqlite:///{os.path.join(BASE_DIR, 'app.db')}"
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    BYBIT_API = "https://api.bybit.com/v5/market/tickers"
+    REQUEST_TIMEOUT_SECONDS = 10
