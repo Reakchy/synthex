@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SynthEx — Симулятор криптобиржи</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-body-tertiary">
+
+    <!-- Верхняя панель SynthEx -->
+    <nav class="navbar navbar-dark bg-dark border-bottom mb-4">
+        <div class="container">
+            <span class="navbar-brand fw-bold text-warning">SynthEx</span>
+
+            {% if user %}
+                <div class="d-flex align-items-center gap-3">
+                    <span>Игрок: <b>{{ user.username }}</b></span>
+                    <span class="badge bg-success fs-6">${{ "%.2f"|format(user.usd_balance) }}</span>
+                    <a href="/logout" class="btn btn-outline-secondary btn-sm">Выйти</a>
+                </div>
+            {% else %}
+                <form action="/login" method="POST" class="d-flex gap-2">
+                    <input type="text" name="username" class="form-control form-control-sm" placeholder="Ваш никнейм" required>
+                    <button type="submit" class="btn btn-warning btn-sm fw-bold">Войти</button>
+                </form>
+            {% endif %}
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="row g-4">
+
+            <!-- Левая колонка: Курсы, График, Покупка, Продажа, Майнинг -->
+            <div class="col-md-8">
+
+                <!-- Курсы монет -->
+                <div class="row g-2 mb-3">
+                    {% for coin in coins %}
+                    <div class="col-4">
+                        <div class="card text-center p-2">
+                            <small class="text-muted">{{ coin }}</small>
+                            <h5 class="mb-0 text-warning">${{ prices[coin] }}</h5>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- График BTC -->
+                <div class="card p-3 mb-3">
+                    <h5>Курс BTC за 7 дней</h5>
+                    <img src="/static/chart.png?v={{ range(1, 10000) | random }}" class="img-fluid rounded" alt="График BTC">
+                </div>
+
+                {% if user %}
+                <div class="row g-3">
+
+                    <!-- Отдельное окошко: Покупка -->
+                    <div class="col-md-4">
+                        <div class="card p-3 h-100 border-success">
+                            <h5 class="text-success">Купить крипту</h5>
+                            <form action="/trade" method="POST">
+                                <input type="hidden" name="action" value="buy">
+                                <select name="symbol" class="form-select form-select-sm mb-2">
+                                    {% for coin in coins %}
+                                    <option value="{{ coin }}">{{ coin }} (${{ prices[coin] }})</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="number" step="0.01" min="1" name="usd_amount" class="form-control form-control-sm mb-3" placeholder="Сумма в $" required>
+                                <button type="submit" class="btn btn-success btn-sm w-100 fw-bold">Купить</button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Отдельное окошко: Продажа -->
+                    <div class="col-md-4">
+                        <div class="card p-3 h-100 border-danger">
+                            <h5 class="text-danger">Продать крипту</h5>
+                            <form action="/trade" method="POST">
+                                <input type="hidden" name="action" value="sell">
+                                <select name="symbol" class="form-select form-select-sm mb-2">
+                                    {% for coin in coins %}
+                                    <option value="{{ coin }}">{{ coin }} (есть: {{ "%.6f"|format(wallet[coin]) }})</option>
+                                    {% endfor %}
+                                </select>
+                                <input type="number" step="0.000001" min="0.000001" name="coin_amount" class="form-control form-control-sm mb-3" placeholder="Кол-во монет" required>
+                                <button type="submit" class="btn btn-danger btn-sm w-100 fw-bold">Продать</button>
+                            </form>
+                        </div>
+                    </div>
+                    
+
+                    <!-- Окошко: Майнинг-фермы -->
+                    <div class="col-md-4">
+                        <div class="card p-3 h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <h5>Майнинг</h5>
+                                <form action="/buy_rig" method="POST" class="mb-2">
+                                    <select name="rig_name" class="form-select form-select-sm mb-2">
+                                        {% for name, info in rigs.items() %}
+                                        <option value="{{ name }}">{{ name }} — ${{ info.price|int }} (+{{ info.reward }}/ч)</option>
+                                        {% endfor %}
+                                    </select>
+                                    <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold">Купить ферму</button>
+                                </form>
+
+                                <ul class="list-unstyled small text-muted mb-1">
+                                    {% for name, count in user_rigs.items() %}
+                                    <li>{{ name }}: <b class="text-white">{{ count }} шт.</b></li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                            <small class="text-muted">Доход капает сам при обновлении страницы</small>
+                        </div>
+                    </div>
+
+                </div>
+                {% else %}
+                <div class="alert alert-secondary text-center">
+                    Войдите в <b>SynthEx</b> по никнейму вверху, чтобы получить <b>$10,000</b> и начать игру.
+                </div>
+                {% endif %}
+
+            </div>
+
+            <!-- Правая колонка: Кошелёк и Лидеры -->
+            <div class="col-md-4">
+
+                {% if user %}
+                <div class="card p-3 mb-3">
+                    <h5>Мой кошелёк</h5>
+                    <ul class="list-group list-group-flush">
+                        {% for coin in coins %}
+                        <li class="list-group-item d-flex justify-content-between bg-transparent px-0">
+                            <span>{{ coin }}</span>
+                            <b>{{ "%.6f"|format(wallet[coin]) }}</b>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <div class="card p-3">
+                    <h5>Таблица лидеров</h5>
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Игрок</th>
+                                <th class="text-end">Баланс ($)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in leaderboard %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ item.username }}</td>
+                                <td class="text-end text-success fw-bold">${{ "%.2f"|format(item.total_value) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+
+</body>
+</html>

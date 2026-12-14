@@ -7,4 +7,5 @@ class Config:
     SQLALCHEMY_DATABASE_URI = f"sqlite:///{os.path.join(BASE_DIR, 'app.db')}"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     BYBIT_TICKERS_API = "https://api.bybit.com/v5/market/tickers"
+    BYBIT_KLINE_API = "https://api.bybit.com/v5/market/kline"
     REQUEST_TIMEOUT_SECONDS = 10

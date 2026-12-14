@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from flask_sqlalchemy import SQLAlchemy
+import time
 
 db = SQLAlchemy()
 
@@ -42,22 +43,25 @@ class User(db.Model):
         cascade="all, delete-orphan"
     )
 
-class Portfolio(db.Model):
-    #список монет пользователя
-    id = db.Column(
-        db.Integer,
-        primary_key=True
+    last_mined = db.Column(
+        db.Float,
+        default=time.time,
+        nullable=False
     )
 
+class Portfolio(db.Model):
+    #список монет пользователя
     user_id = db.Column(
         db.Integer,
         db.ForeignKey("user.id"),
-        nullable=False
+        nullable=False,
+        primary_key=True
     )
     
     symbol = db.Column(
         db.String(25),
-        nullable=False
+        nullable=False,
+        primary_key=True
     )
 
     amount = db.Column(
@@ -67,20 +71,17 @@ class Portfolio(db.Model):
 
 class MiningRig(db.Model):
     #майнинг риги
-    id = db.Column(
-        db.Integer,
-        primary_key=True
-    )
-
     user_id = db.Column(
         db.Integer,
         db.ForeignKey("user.id"),
-        nullable=False
+        nullable=False,
+        primary_key=True
     )
 
     rig_name = db.Column(
         db.String(80),
-        nullable=False
+        nullable=False,
+        primary_key=True
     )
 
     rig_type = db.Column(
