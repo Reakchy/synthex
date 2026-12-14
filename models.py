@@ -44,6 +44,11 @@ class User(db.Model):
 
 class Portfolio(db.Model):
     #список монет пользователя
+    id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
+
     user_id = db.Column(
         db.Integer,
         db.ForeignKey("user.id"),
@@ -62,6 +67,11 @@ class Portfolio(db.Model):
 
 class MiningRig(db.Model):
     #майнинг риги
+    id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
+
     user_id = db.Column(
         db.Integer,
         db.ForeignKey("user.id"),
