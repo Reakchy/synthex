@@ -3,4 +3,4 @@ __pycache__/
 *.pyc
 .vscode/
 app.db
-static/chart.png
+static/
