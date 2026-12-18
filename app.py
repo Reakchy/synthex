@@ -1,8 +1,14 @@
-from flask import Flask, render_template, request, redirect, url_for, session
+from flask import Flask, render_template, request, redirect, url_for, session, flash
 from config import Config
 import time
-from models import db, User, Portfolio, MiningRig
-from services import COINS, RIGS, get_bybit_data, get_coin_history, make_chart, get_leaderboard, execute_trade, buy_mining_rig, update_mining
+from models import db, User, Portfolio, MiningRig, BalanceHistory
+from services import (
+    COINS, RIGS, get_bybit_data, get_coin_history,
+    get_leaderboard, execute_trade, buy_mining_rig, update_mining,
+    record_balance_snapshot, generate_portfolio_chart,
+    get_user_transactions, calculate_portfolio_pnl,
+    get_bonus_status, claim_daily_bonus
+)
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -15,6 +21,9 @@ def index():
     user = db.session.get(User, session["user_id"]) if "user_id" in session else None
     user_rigs = {}
     wallet = {}
+    bonus_status = None
+    transactions = []
+    pnl_report = {}
 
     if user:
         update_mining(user)
@@ -42,8 +51,22 @@ def index():
         rigs=RIGS,
         leaderboard=leaderboard,
         selected_coin=selected_coin,
-        chart_data=chart_data
+        chart_data=chart_data,
+        bonus_status=bonus_status,
+        transactions=transactions,
+        pnl_report=pnl_report
     )
+
+@app.route("/claim_bonus", methods=["POST"])
+def claim_bonus():
+    user = db.session.get(User, session.get("user_id"))
+    if not user:
+        flash("Сначала войдите в аккаунт", "error")
+        return redirect(url_for("index"))
+
+    success, message = claim_daily_bonus(user)
+    flash(message, "success" if success else "error")
+    return redirect(url_for("index"))
 
 @app.route("/trade", methods=["POST"])
 def trade():
@@ -67,6 +90,19 @@ def buy_rig():
     rig_name = request.form.get("rig_name")
     buy_mining_rig(user, rig_name)
     return redirect(url_for("index"))
+
+@app.route("/stats")
+def stats():
+    user = db.session.get(User, session.get("user_id"))
+    if not user:
+        return redirect(url_for("index"))
+
+    prices = get_bybit_data()
+    record_balance_snapshot(user, prices)
+    chart_path = generate_portfolio_chart(user.id)
+
+    return render_template("portfolio_chart.html", user=user, chart_path=chart_path)
+
 
 @app.route("/login", methods=["POST"])
 def login():

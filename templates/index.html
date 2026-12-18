@@ -15,12 +15,26 @@
 
             {% if user %}
                 <div class="d-flex align-items-center gap-3">
+                    <!-- Кнопка ежедневного бонуса -->
+                    <form action="{{ url_for('claim_bonus') }}" method="POST" class="mb-0">
+                        {% if bonus_status and bonus_status.available %}
+                            <button type="submit" class="btn btn-warning btn-sm fw-bold">
+                                Забрать бонус +$500
+                            </button>
+                        {% elif bonus_status %}
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                                Бонус через {{ bonus_status.hours }}ч {{ bonus_status.minutes }}м
+                            </button>
+                        {% endif %}
+                    </form>
+
                     <span>Игрок: <b>{{ user.username }}</b></span>
                     <span class="badge bg-success fs-6">${{ "%.2f"|format(user.usd_balance) }}</span>
-                    <a href="/logout" class="btn btn-outline-secondary btn-sm">Выйти</a>
+                    <a href="{{ url_for('stats') }}" class="btn btn-outline-warning btn-sm">Статистика</a>
+                    <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary btn-sm">Выйти</a>
                 </div>
             {% else %}
-                <form action="/login" method="POST" class="d-flex gap-2">
+                <form action="{{ url_for('login') }}" method="POST" class="d-flex gap-2">
                     <input type="text" name="username" class="form-control form-control-sm" placeholder="Ваш никнейм" required>
                     <button type="submit" class="btn btn-warning btn-sm fw-bold">Войти</button>
                 </form>
@@ -29,9 +43,21 @@
     </nav>
 
     <div class="container">
+        <!-- Блок flash-уведомлений -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show py-2" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
         <div class="row g-4">
 
-            <!-- Левая колонка: Курсы, График, Покупка, Продажа, Майнинг -->
+            <!-- Левая колонка: Курсы, График, Покупка, Продажа, Майнинг, История -->
             <div class="col-md-8">
 
                 <!-- Курсы монет -->
@@ -53,7 +79,7 @@
                         <div class="btn-group btn-group-sm">
                             {% for coin in coins %}
                             <a href="/?coin={{ coin }}" 
-                            class="btn {% if coin == selected_coin %}btn-warning fw-bold{% else %}btn-outline-secondary{% endif %}">
+                               class="btn {% if coin == selected_coin %}btn-warning fw-bold{% else %}btn-outline-secondary{% endif %}">
                                 {{ coin.replace('USDT', '') }}
                             </a>
                             {% endfor %}
@@ -63,13 +89,13 @@
                 </div>
 
                 {% if user %}
-                <div class="row g-3">
+                <div class="row g-3 mb-3">
 
-                    <!-- Отдельное окошко: Покупка -->
+                    <!-- Покупка -->
                     <div class="col-md-4">
                         <div class="card p-3 h-100 border-success">
                             <h5 class="text-success">Купить крипту</h5>
-                            <form action="/trade" method="POST">
+                            <form action="{{ url_for('trade') }}" method="POST">
                                 <input type="hidden" name="action" value="buy">
                                 <select name="symbol" class="form-select form-select-sm mb-2">
                                     {% for coin in coins %}
@@ -82,11 +108,11 @@
                         </div>
                     </div>
 
-                    <!-- Отдельное окошко: Продажа -->
+                    <!-- Продажа -->
                     <div class="col-md-4">
                         <div class="card p-3 h-100 border-danger">
                             <h5 class="text-danger">Продать крипту</h5>
-                            <form action="/trade" method="POST">
+                            <form action="{{ url_for('trade') }}" method="POST">
                                 <input type="hidden" name="action" value="sell">
                                 <select name="symbol" class="form-select form-select-sm mb-2">
                                     {% for coin in coins %}
@@ -98,14 +124,13 @@
                             </form>
                         </div>
                     </div>
-                    
 
-                    <!-- Окошко: Майнинг-фермы -->
+                    <!-- Майнинг-фермы -->
                     <div class="col-md-4">
                         <div class="card p-3 h-100 d-flex flex-column justify-content-between">
                             <div>
                                 <h5>Майнинг</h5>
-                                <form action="/buy_rig" method="POST" class="mb-2">
+                                <form action="{{ url_for('buy_rig') }}" method="POST" class="mb-2">
                                     <select name="rig_name" class="form-select form-select-sm mb-2">
                                         {% for name, info in rigs.items() %}
                                         <option value="{{ name }}">{{ name }} — ${{ info.price|int }} (+{{ info.reward }}/ч)</option>
@@ -125,6 +150,46 @@
                     </div>
 
                 </div>
+
+                <!-- История сделок -->
+                {% if transactions %}
+                <div class="card p-3">
+                    <h5 class="mb-2">История сделок</h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Время</th>
+                                    <th>Монета</th>
+                                    <th>Тип</th>
+                                    <th class="text-end">Кол-во</th>
+                                    <th class="text-end">Цена</th>
+                                    <th class="text-end">Сумма ($)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for tx in transactions %}
+                                <tr>
+                                    <td class="text-muted small">{{ tx.created_at.strftime('%d.%m %H:%M') }}</td>
+                                    <td>{{ tx.symbol }}</td>
+                                    <td>
+                                        {% if tx.action == 'buy' %}
+                                            <span class="badge bg-success">BUY</span>
+                                        {% else %}
+                                            <span class="badge bg-danger">SELL</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">{{ "%.6f"|format(tx.coin_amount) }}</td>
+                                    <td class="text-end">${{ "%.2f"|format(tx.price) }}</td>
+                                    <td class="text-end fw-bold">${{ "%.2f"|format(tx.usd_amount) }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+
                 {% else %}
                 <div class="alert alert-secondary text-center">
                     Войдите в <b>SynthEx</b> по никнейму вверху, чтобы получить <b>$10,000</b> и начать игру.
@@ -133,17 +198,31 @@
 
             </div>
 
-            <!-- Правая колонка: Кошелёк и Лидеры -->
+            <!-- Правая колонка: Кошелёк с PnL и Лидеры -->
             <div class="col-md-4">
 
                 {% if user %}
                 <div class="card p-3 mb-3">
-                    <h5>Мой кошелёк</h5>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h5 class="mb-0">Мой кошелёк</h5>
+                        <a href="{{ url_for('stats') }}" class="btn btn-outline-warning btn-sm">График баланса</a>
+                    </div>
                     <ul class="list-group list-group-flush">
                         {% for coin in coins %}
-                        <li class="list-group-item d-flex justify-content-between bg-transparent px-0">
-                            <span>{{ coin }}</span>
-                            <b>{{ "%.6f"|format(wallet[coin]) }}</b>
+                        <li class="list-group-item bg-transparent px-0">
+                            <div class="d-flex justify-content-between">
+                                <span>{{ coin }}</span>
+                                <b>{{ "%.6f"|format(wallet[coin]) }}</b>
+                            </div>
+                            {% if pnl_report and pnl_report[coin] %}
+                            {% set pnl = pnl_report[coin] %}
+                            <div class="d-flex justify-content-between small text-muted">
+                                <span>Ср. вход: ${{ pnl.avg_buy_price }}</span>
+                                <span class="{% if pnl.total_pnl > 0 %}text-success{% elif pnl.total_pnl < 0 %}text-danger{% endif %}">
+                                    PnL: {{ "%+.2f"|format(pnl.total_pnl) }}$
+                                </span>
+                            </div>
+                            {% endif %}
                         </li>
                         {% endfor %}
                     </ul>
@@ -176,7 +255,8 @@
 
         </div>
     </div>
-    <!---->
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://unpkg.com/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
 
     <!-- скрипт отрисовки графика -->
@@ -191,11 +271,11 @@
         });
 
         const candleSeries = chart.addCandlestickSeries({
-            upColor: '#198754',        // зелёная свеча (рост)
-            downColor: '#dc3545',      // красная свеча (падение)
+            upColor: '#198754',
+            downColor: '#dc3545',
             borderVisible: false,
-            wickUpColor: '#198754',    // фитиль роста
-            wickDownColor: '#dc3545',  // фитиль падения
+            wickUpColor: '#198754',
+            wickDownColor: '#dc3545',
         });
 
         candleSeries.setData(chartData);

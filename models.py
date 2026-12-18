@@ -49,6 +49,13 @@ class User(db.Model):
         nullable=False
     )
 
+    last_bonus = db.Column(
+        db.Float,
+        default=0.0,
+        nullable=False
+    )
+
+
 class Portfolio(db.Model):
     #список монет пользователя
     user_id = db.Column(
@@ -91,5 +98,67 @@ class MiningRig(db.Model):
 
     rig_amount = db.Column(
         db.Integer,
+        nullable=False
+    )
+
+class BalanceHistory(db.Model):
+    id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
+    user_id = db.Column(
+        db.Integer, 
+        db.ForeignKey('user.id'), 
+        nullable=False
+    )
+    total_usd = db.Column(
+        db.Float, 
+        nullable=False
+    )
+    times = db.Column(
+        db.Float, 
+        default=time.time
+    )
+
+class Transaction(db.Model):
+    id = db.Column(
+        db.Integer,
+        primary_key=True
+    )
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id"),
+        nullable=False
+    )
+
+    symbol = db.Column(
+        db.String(25),
+        nullable=False
+    )
+
+    action = db.Column(
+        db.String(10),
+        nullable=False
+    )
+
+    coin_amount = db.Column(
+        db.Float,
+        nullable=False
+    )
+
+    usd_amount = db.Column(
+        db.Float,
+        nullable=False
+    )
+
+    price = db.Column(
+        db.Float,
+        nullable=False
+    )
+
+    created_at = db.Column(
+        db.DateTime,
+        default=lambda: datetime.now(timezone.utc),
         nullable=False
     )
